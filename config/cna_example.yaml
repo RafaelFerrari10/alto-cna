@@ -1,0 +1,131 @@
+# Configuração mapeada do CNA Net (https://prod.cnanet.com.br)
+# Credenciais ficam apenas no .env — nunca neste arquivo.
+
+app:
+  base_url: "https://prod.cnanet.com.br"
+  headless: false
+  is_mobile: true
+  has_touch: true
+  device_scale_factor: 2
+  viewport: { width: 390, height: 844 }
+  locale: pt-BR
+  timezone_id: America/Sao_Paulo
+  slow_mo: 120
+  default_timeout: 20000
+  storage_state: .state/state.json
+  artifacts_dir: artifacts
+
+credentials:
+  username_env: CNA_USERNAME
+  password_env: CNA_PASSWORD
+
+tasks:
+  login:
+    description: "Entra no CNA Net e salva a sessão para as próximas execuções"
+    steps:
+      - action: goto
+        url: "${base_url}/login"
+        note: "Abrir landing page"
+      - action: if_visible
+        selector: 'text=OK'
+        note: "Fechar aviso de cookies, se aparecer"
+        steps:
+          - action: click_text
+            text: OK
+            exact: true
+      - action: click_text
+        text: Entrar
+        exact: true
+        note: "Abrir formulário de login"
+      - action: wait_for
+        selector: "#usuario_login"
+      - action: fill
+        selector: "#usuario_login"
+        value_env: CNA_USERNAME
+      - action: fill
+        selector: "#senha_login"
+        value_env: CNA_PASSWORD
+      - action: click
+        selector: 'role=button[name="Entrar"]'
+        note: "Enviar login"
+      - action: wait_for_url
+        pattern: "**/home**"
+        timeout: 30000
+      - action: sleep
+        value: "3000"
+        note: "Aguarda o token ser gravado antes de navegar"
+      - action: screenshot
+        name: apos-login
+
+  abrir_exercicios:
+    description: "Quest 2: abre lição e extrai atividades objetivas (pula escrita)"
+    steps:
+      # O Quest 2 fica em app.cna.com.br, não na lista de livros do CNA Net.
+      # Se a sessão do app já existir, o formulário não aparece e nada é preenchido.
+      - action: goto
+        url: "https://app.cna.com.br/login?redirectTo=/learning/dashboard"
+      - action: if_visible
+        selector: 'input[placeholder="Digite seu usuário"]'
+        note: "Login no app (só se não estiver logado)"
+        steps:
+          - action: fill
+            selector: 'input[placeholder="Digite seu usuário"]'
+            value_env: CNA_USERNAME
+          - action: fill
+            selector: 'input[placeholder="Digite sua senha"]'
+            value_env: CNA_PASSWORD
+          - action: click_text
+            text: Acessar
+            exact: true
+      - action: wait_for_url
+        pattern: "**/learning/dashboard**"
+        timeout: 30000
+      - action: sleep
+        value: "2000"
+      - action: goto
+        url: "https://app.cna.com.br/learning/dashboard"
+      - action: wait_for
+        selector: "text=Unit 0"
+        timeout: 30000
+      - action: extract_all
+        selector: "button:has-text('atividades restantes')"
+        save_as: unidades-quest2.json
+        note: "Lista de unidades do Quest 2"
+      - action: click_text
+        text: "Unit 0"
+      - action: wait_for_url
+        pattern: "**/learning/unit/lessons**"
+      - action: wait_for
+        selector: "text=Quest 2"
+        timeout: 30000
+      - action: click_text
+        text: "Quest 2"
+        exact: true
+        note: "Abrir a lição Quest 2"
+      - action: wait_for_url
+        pattern: "**/activities**"
+      - action: wait_for
+        selector: "text=I'm ready to start!"
+        timeout: 30000
+      - action: extract_text
+        selector: "text=Atividade 1"
+        save_as: atividade-atual.json
+      - action: hook
+        hook: extract_objective_activities
+        note: "Extrai enunciados/alternativas das objetivas; pula escrita"
+      - action: screenshot
+        name: quest2-atividade
+
+  verificar_notas:
+    description: "Coleta notas e frequência"
+    steps:
+      - action: goto
+        url: "${base_url}/gradesattendance"
+      - action: wait_for
+        selector: "table.v-datatable tbody tr"
+        timeout: 30000
+      - action: extract_all
+        selector: "table.v-datatable tbody tr"
+        save_as: notas.json
+      - action: screenshot
+        name: notas

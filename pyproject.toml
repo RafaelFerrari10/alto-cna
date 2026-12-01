@@ -1,0 +1,25 @@
+[project]
+name = "cna-automation"
+version = "0.1.0"
+description = "Esqueleto configurável de automação de navegador (Playwright) para o CNA"
+requires-python = ">=3.10"
+dependencies = [
+    "playwright>=1.45",
+    "pyyaml>=6.0.1",
+    "pydantic>=2.7",
+    "python-dotenv>=1.0.1",
+    "rich>=13.7",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+cna = "cna_automation.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["cna_automation*"]
